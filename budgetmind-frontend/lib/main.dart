@@ -26,12 +26,25 @@ import 'screens/categories/categories_screen.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
+  try {
+    await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
+    );
+  } catch (e) {
+    debugPrint('Firebase initialization note: $e');
+  }
   
-  await ApiService().init();
-  await SyncService().init();
+  try {
+    await ApiService().init();
+  } catch (e) {
+    debugPrint('ApiService initialization note: $e');
+  }
+
+  try {
+    await SyncService().init();
+  } catch (e) {
+    debugPrint('SyncService initialization note: $e');
+  }
   
   runApp(const BudgetMindApp());
 }
