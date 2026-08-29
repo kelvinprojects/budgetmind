@@ -1,0 +1,72 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'firebase_options.dart';
+import 'theme/theme.dart';
+import 'services/api_service.dart';
+import 'services/auth_service.dart';
+import 'providers/account_provider.dart';
+import 'providers/transaction_provider.dart';
+import 'providers/budget_provider.dart';
+import 'providers/category_provider.dart';
+import 'screens/splash_screen.dart';
+import 'screens/auth/login_screen.dart';
+import 'screens/auth/register_screen.dart';
+import 'screens/onboarding/onboarding_screen.dart';
+import 'screens/home/dashboard_screen.dart';
+import 'screens/accounts/accounts_screen.dart';
+import 'screens/accounts/add_edit_account_screen.dart';
+import 'screens/transactions/transactions_screen.dart';
+import 'screens/transactions/add_edit_transaction_screen.dart';
+import 'screens/budgets/budgets_screen.dart';
+import 'screens/budgets/add_edit_budget_screen.dart';
+import 'screens/categories/categories_screen.dart';
+
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  
+  await Firebase.initializeApp(
+    options: DefaultFirebaseOptions.currentPlatform,
+  );
+  
+  await ApiService().init();
+  
+  runApp(const BudgetMindApp());
+}
+
+class BudgetMindApp extends StatelessWidget {
+  const BudgetMindApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (_) => AuthService()),
+        ChangeNotifierProvider(create: (_) => AccountProvider()),
+        ChangeNotifierProvider(create: (_) => TransactionProvider()),
+        ChangeNotifierProvider(create: (_) => BudgetProvider()),
+        ChangeNotifierProvider(create: (_) => CategoryProvider()),
+      ],
+      child: MaterialApp(
+        title: 'BudgetMind',
+        theme: BudgetMindTheme.darkTheme(),
+        darkTheme: BudgetMindTheme.darkTheme(),
+        themeMode: ThemeMode.dark,
+        home: const SplashScreen(),
+        routes: {
+          '/login': (_) => const LoginScreen(),
+          '/register': (_) => const RegisterScreen(),
+          '/onboarding': (_) => const OnboardingScreen(),
+          '/home': (_) => const DashboardScreen(),
+          '/accounts': (_) => const AccountsScreen(),
+          '/add-account': (_) => const AddEditAccountScreen(),
+          '/transactions': (_) => const TransactionsScreen(),
+          '/add-transaction': (_) => const AddEditTransactionScreen(),
+          '/budgets': (_) => const BudgetsScreen(),
+          '/setup-budget': (_) => const AddEditBudgetScreen(),
+          '/categories': (_) => const CategoriesScreen(),
+        },
+      ),
+    );
+  }
+}

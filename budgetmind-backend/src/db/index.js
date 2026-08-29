@@ -1,0 +1,75 @@
+const { MongoClient } = require('mongodb');
+require('dotenv').config();
+
+const uri = process.env.DATABASE_URL || 'mongodb://localhost:27017/budgetmind';
+
+let client = null;
+
+let database;
+let indexesInitialized = false;
+
+async function initIndexes(db) {
+  if (indexesInitialized || !db || !db.collection) return;
+  try {
+    // Users
+    await db.collection('users').createIndex({ firebase_uid: 1 }, { unique: true });
+    await db.collection('users').createIndex({ email: 1 }, { unique: true });
+    await db.collection('users').createIndex({ id: 1 }, { unique: true });
+
+    // Accounts
+    await db.collection('accounts').createIndex({ id: 1 }, { unique: true });
+    await db.collection('accounts').createIndex({ user_id: 1 });
+
+    // Transactions
+    await db.collection('transactions').createIndex({ id: 1 }, { unique: true });
+    await db.collection('transactions').createIndex({ user_id: 1, transaction_date: -1 });
+    await db.collection('transactions').createIndex({ from_account_id: 1 });
+    await db.collection('transactions').createIndex({ to_account_id: 1 });
+
+    // Budget Cycles
+    await db.collection('budget_cycles').createIndex({ id: 1 }, { unique: true });
+    await db.collection('budget_cycles').createIndex({ user_id: 1, start_date: 1, end_date: 1 });
+
+    // Categories
+    await db.collection('categories').createIndex({ id: 1 }, { unique: true });
+    await db.collection('categories').createIndex({ user_id: 1 });
+
+    indexesInitialized = true;
+  } catch (err) {
+    // Index creation notice
+  }
+}
+
+async function getDb() {
+  if (!database) {
+    if (!client) {
+      client = new MongoClient(uri, {
+        useNewUrlParser: true,
+        useUnifiedTopology: true,
+      });
+    }
+    await client.connect();
+    database = client.db(process.env.DB_NAME || 'budgetmind');
+    await initIndexes(database);
+  }
+  return database;
+}
+
+function setDb(customDb) {
+  database = customDb;
+}
+
+async function close() {
+  if (client && client.topology) {
+    await client.close();
+  }
+  database = null;
+  indexesInitialized = false;
+}
+module.exports = {
+  getClient: () => client,
+  getDb,
+  setDb,
+  initIndexes,
+  close,
+};

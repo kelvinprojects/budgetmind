@@ -1,0 +1,35 @@
+# Environment files with secrets
+.env
+.env.local
+.env.*.local
+.env.*
+
+# Firebase & Secret Keys
+firebase-key.txt
+firebase-*.json
+serviceAccountKey.json
+*.pem
+*.key
+key.properties
+*.jks
+*.keystore
+
+# Node modules
+node_modules/
+
+# IDE
+.vscode/
+.idea/
+*.sublime-project
+*.sublime-workspace
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Build outputs  
+build/
+dist/
+
+# Logs
+*.log
