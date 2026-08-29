@@ -5,6 +5,23 @@ let client = null;
 let database = null;
 let indexesInitialized = false;
 
+function sanitizeMongoUri(rawUri) {
+  if (!rawUri) return rawUri;
+  try {
+    const match = rawUri.match(/(mongodb(?:\+srv)?:\/\/)(.*?):(.*?)@(.*)$/);
+    if (match) {
+      const scheme = match[1];
+      const username = encodeURIComponent(decodeURIComponent(match[2]));
+      const password = encodeURIComponent(decodeURIComponent(match[3]));
+      const hostAndParams = match[4];
+      return `${scheme}${username}:${password}@${hostAndParams}`;
+    }
+  } catch (e) {
+    console.warn('URI sanitization note:', e.message);
+  }
+  return rawUri;
+}
+
 async function initIndexes(db) {
   if (indexesInitialized || !db || !db.collection) return;
   try {
@@ -39,7 +56,9 @@ async function initIndexes(db) {
 
 async function getDb() {
   if (!database) {
-    const uri = process.env.DATABASE_URL || 'mongodb://localhost:27017/budgetmind';
+    const rawUri = process.env.DATABASE_URL || 'mongodb://localhost:27017/budgetmind';
+    const uri = sanitizeMongoUri(rawUri);
+
     if (!client) {
       client = new MongoClient(uri, {
         useNewUrlParser: true,
@@ -73,4 +92,5 @@ module.exports = {
   setDb,
   initIndexes,
   close,
+  sanitizeMongoUri,
 };
