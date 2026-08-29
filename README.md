@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # BudgetMind — Personal Finance for Kenya
 
 <div align="center">
@@ -315,3 +316,7 @@ Built with ❤️ for personal financial wellbeing in Kenya.
 ---
 
 **Ready to get started?** → [SETUP_GUIDE.md](SETUP_GUIDE.md)
+=======
+# budgetmind
+world class budget setter and funds audit
+>>>>>>> 9330bb29f65a0e6037d3abb5cbdbaaff45b06bba
