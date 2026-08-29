@@ -28,7 +28,11 @@ exports.register = async (req, res) => {
     );
 
     // Create default categories
-    await Category.createDefaults(user.id);
+    try {
+      await Category.createDefaults(user.id);
+    } catch (catErr) {
+      console.warn('Default category creation warning:', catErr.message);
+    }
 
     const token = issueJWT(user.id, user.firebase_uid);
 
@@ -42,26 +46,42 @@ exports.register = async (req, res) => {
         preferredCurrency: user.preferred_currency,
       },
       token,
-      message: 'User registered successfully. Please complete onboarding.',
+      message: 'User registered successfully.',
     });
   } catch (error) {
     console.error('Registration error:', error);
-    res.status(500).json({ error: 'Registration failed' });
+    res.status(500).json({ error: error.message || 'Registration failed' });
   }
 };
 
 exports.login = async (req, res) => {
   try {
     const firebaseUid = req.firebaseUid;
+    const userEmail = req.userEmail;
 
     if (!firebaseUid) {
       return res.status(400).json({ error: 'Firebase UID required from verified token' });
     }
 
-    const user = await User.findByFirebaseUid(firebaseUid);
+    let user = await User.findByFirebaseUid(firebaseUid);
 
+    // If user authenticated in Firebase but doesn't exist in MongoDB yet, auto-provision
     if (!user) {
-      return res.status(404).json({ error: 'User not found. Please register first.' });
+      const email = userEmail || 'user@budgetmind.app';
+      const namePart = email.split('@')[0];
+      const fullName = namePart.charAt(0).toUpperCase() + namePart.slice(1);
+      
+      user = await User.create(
+        firebaseUid,
+        email,
+        '0700000000',
+        fullName,
+        'KES'
+      );
+
+      try {
+        await Category.createDefaults(user.id);
+      } catch (_) {}
     }
 
     const token = issueJWT(user.id, user.firebase_uid);
@@ -79,7 +99,7 @@ exports.login = async (req, res) => {
     });
   } catch (error) {
     console.error('Login error:', error);
-    res.status(500).json({ error: 'Login failed' });
+    res.status(500).json({ error: error.message || 'Login failed' });
   }
 };
 
@@ -103,6 +123,6 @@ exports.getCurrentUser = async (req, res) => {
     });
   } catch (error) {
     console.error('Get user error:', error);
-    res.status(500).json({ error: 'Failed to fetch user' });
+    res.status(500).json({ error: error.message || 'Failed to fetch user' });
   }
 };

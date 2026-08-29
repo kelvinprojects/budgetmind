@@ -1,11 +1,8 @@
 const { MongoClient } = require('mongodb');
 require('dotenv').config();
 
-const uri = process.env.DATABASE_URL || 'mongodb://localhost:27017/budgetmind';
-
 let client = null;
-
-let database;
+let database = null;
 let indexesInitialized = false;
 
 async function initIndexes(db) {
@@ -36,16 +33,18 @@ async function initIndexes(db) {
 
     indexesInitialized = true;
   } catch (err) {
-    // Index creation notice
+    console.warn('Index creation warning:', err.message);
   }
 }
 
 async function getDb() {
   if (!database) {
+    const uri = process.env.DATABASE_URL || 'mongodb://localhost:27017/budgetmind';
     if (!client) {
       client = new MongoClient(uri, {
         useNewUrlParser: true,
         useUnifiedTopology: true,
+        serverSelectionTimeoutMS: 10000,
       });
     }
     await client.connect();
@@ -64,8 +63,10 @@ async function close() {
     await client.close();
   }
   database = null;
+  client = null;
   indexesInitialized = false;
 }
+
 module.exports = {
   getClient: () => client,
   getDb,
