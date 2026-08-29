@@ -5,6 +5,7 @@ import 'firebase_options.dart';
 import 'theme/theme.dart';
 import 'services/api_service.dart';
 import 'services/auth_service.dart';
+import 'services/sync_service.dart';
 import 'providers/account_provider.dart';
 import 'providers/transaction_provider.dart';
 import 'providers/budget_provider.dart';
@@ -30,6 +31,7 @@ void main() async {
   );
   
   await ApiService().init();
+  await SyncService().init();
   
   runApp(const BudgetMindApp());
 }
@@ -42,13 +44,15 @@ class BudgetMindApp extends StatelessWidget {
     return MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => AuthService()),
+        ChangeNotifierProvider(create: (_) => SyncService()),
         ChangeNotifierProvider(create: (_) => AccountProvider()),
         ChangeNotifierProvider(create: (_) => TransactionProvider()),
         ChangeNotifierProvider(create: (_) => BudgetProvider()),
         ChangeNotifierProvider(create: (_) => CategoryProvider()),
       ],
       child: MaterialApp(
-        title: 'BudgetMind',
+        title: 'Budget Mind',
+        debugShowCheckedModeBanner: false,
         theme: BudgetMindTheme.darkTheme(),
         darkTheme: BudgetMindTheme.darkTheme(),
         themeMode: ThemeMode.dark,

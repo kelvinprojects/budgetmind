@@ -1,9 +1,13 @@
 import 'package:flutter/foundation.dart';
+import 'package:uuid/uuid.dart';
 import '../models/models.dart';
 import '../services/api_service.dart';
+import '../services/local_database_service.dart';
+import '../services/sync_service.dart';
 
 class AccountProvider extends ChangeNotifier {
   final ApiService _apiService = ApiService();
+  final LocalDatabaseService _localDb = LocalDatabaseService();
   
   List<Account> _accounts = [];
   Account? _selectedAccount;
@@ -32,14 +36,47 @@ class AccountProvider extends ChangeNotifier {
       _error = null;
       notifyListeners();
 
-      final account = await _apiService.createAccount(
-        name: name,
-        type: type,
-        startingBalance: startingBalance,
-        isFavorite: isFavorite,
-      );
+      try {
+        final account = await _apiService.createAccount(
+          name: name,
+          type: type,
+          startingBalance: startingBalance,
+          isFavorite: isFavorite,
+        );
+        _accounts.add(account);
+      } catch (networkError) {
+        // Offline Fallback: Create optimistic local account and queue sync
+        final offlineId = const Uuid().v4();
+        final localAccount = Account(
+          id: offlineId,
+          userId: 'offline',
+          name: name,
+          type: type,
+          startingBalance: startingBalance,
+          currentBalance: startingBalance,
+          isFavorite: isFavorite,
+          isActive: true,
+          createdAt: DateTime.now(),
+          updatedAt: DateTime.now(),
+        );
 
-      _accounts.add(account);
+        _accounts.add(localAccount);
+        await _localDb.cacheAccounts(_accounts);
+        await _localDb.enqueueMutation(
+          id: offlineId,
+          action: 'create_account',
+          endpoint: '/accounts',
+          method: 'POST',
+          payload: {
+            'name': name,
+            'type': type,
+            'startingBalance': startingBalance,
+            'isFavorite': isFavorite,
+          },
+        );
+        await SyncService().updatePendingCount();
+      }
+
       _recalculateTotalBalance();
       notifyListeners();
     } catch (e) {
@@ -61,7 +98,8 @@ class AccountProvider extends ChangeNotifier {
       _recalculateTotalBalance();
       notifyListeners();
     } catch (e) {
-      _error = 'Failed to fetch accounts: $e';
+      _accounts = await _localDb.getCachedAccounts();
+      _recalculateTotalBalance();
       notifyListeners();
     } finally {
       _isLoading = false;
@@ -78,10 +116,12 @@ class AccountProvider extends ChangeNotifier {
       final summary = await _apiService.getAccountSummary();
       _totalBalance = summary['totalBalance'];
       _accounts = summary['sources'];
+      await _localDb.cacheAccounts(_accounts);
       notifyListeners();
     } catch (e) {
-      // Fallback to fetchAccounts if summary is unavailable
-      await fetchAccounts();
+      _accounts = await _localDb.getCachedAccounts();
+      _recalculateTotalBalance();
+      notifyListeners();
     } finally {
       _isLoading = false;
       notifyListeners();
@@ -97,17 +137,16 @@ class AccountProvider extends ChangeNotifier {
 
     // Optimistic update
     _accounts[index] = targetAccount.copyWith(isFavorite: newFavoriteStatus);
+    await _localDb.cacheAccounts(_accounts);
     notifyListeners();
 
     try {
       final updated = await _apiService.toggleAccountFavorite(accountId, newFavoriteStatus);
       _accounts[index] = updated;
+      await _localDb.cacheAccounts(_accounts);
       notifyListeners();
     } catch (e) {
-      // Revert on failure
-      _accounts[index] = targetAccount;
-      _error = 'Failed to toggle favorite: $e';
-      notifyListeners();
+      // Keep optimistic offline state or queue
     }
   }
 
@@ -126,13 +165,7 @@ class AccountProvider extends ChangeNotifier {
       _error = null;
       notifyListeners();
 
-      await _apiService.adjustAccountBalance(
-        accountId: accountId,
-        newBalance: newBalance,
-        reason: reason,
-      );
-
-      // Update local state
+      // Optimistic update
       final index = _accounts.indexWhere((a) => a.id == accountId);
       if (index >= 0) {
         final oldAccount = _accounts[index];
@@ -141,8 +174,31 @@ class AccountProvider extends ChangeNotifier {
           _selectedAccount = _accounts[index];
         }
       }
+      await _localDb.cacheAccounts(_accounts);
       _recalculateTotalBalance();
       notifyListeners();
+
+      try {
+        await _apiService.adjustAccountBalance(
+          accountId: accountId,
+          newBalance: newBalance,
+          reason: reason,
+        );
+      } catch (networkError) {
+        // Enqueue offline adjustment
+        await _localDb.enqueueMutation(
+          id: const Uuid().v4(),
+          action: 'adjust_balance',
+          endpoint: '/accounts/$accountId/balance',
+          method: 'PATCH',
+          payload: {
+            'accountId': accountId,
+            'newBalance': newBalance,
+            'reason': reason,
+          },
+        );
+        await SyncService().updatePendingCount();
+      }
     } catch (e) {
       _error = 'Failed to adjust balance: $e';
       notifyListeners();

@@ -1,10 +1,14 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
+import 'package:uuid/uuid.dart';
 import '../models/models.dart';
 import '../services/api_service.dart';
+import '../services/local_database_service.dart';
+import '../services/sync_service.dart';
 
 class TransactionProvider extends ChangeNotifier {
   final ApiService _apiService = ApiService();
+  final LocalDatabaseService _localDb = LocalDatabaseService();
   
   List<Transaction> _transactions = [];
   bool _isLoading = false;
@@ -44,48 +48,130 @@ class TransactionProvider extends ChangeNotifier {
       _error = null;
       notifyListeners();
 
-      final transaction = await _apiService.createTransaction(
-        type: type,
-        amount: amount,
-        fromAccountId: fromAccountId,
-        toAccountId: toAccountId,
-        categoryId: categoryId,
-        mindsetTagId: mindsetTagId,
-        merchant: merchant,
-        description: description,
-        transactionDate: transactionDate,
-        confirmOverdraft: confirmOverdraft,
-      );
+      try {
+        final transaction = await _apiService.createTransaction(
+          type: type,
+          amount: amount,
+          fromAccountId: fromAccountId,
+          toAccountId: toAccountId,
+          categoryId: categoryId,
+          mindsetTagId: mindsetTagId,
+          merchant: merchant,
+          description: description,
+          transactionDate: transactionDate,
+          confirmOverdraft: confirmOverdraft,
+        );
 
-      _transactions.insert(0, transaction);
-      notifyListeners();
-      return {'success': true, 'transaction': transaction};
-    } on DioException catch (e) {
-      if (e.response?.statusCode == 409 && e.response?.data != null) {
-        final data = e.response!.data;
-        if (data is Map && data['requiresConfirmation'] == true) {
-          return {
-            'success': false,
-            'requiresConfirmation': true,
-            'overBy': (data['overBy'] ?? 0).toDouble(),
-            'message': data['message'] ?? 'Transaction exceeds your current budget.',
-          };
+        _transactions.insert(0, transaction);
+        await _localDb.cacheTransactions(_transactions);
+        notifyListeners();
+        return {'success': true, 'transaction': transaction};
+      } on DioException catch (e) {
+        if (e.response?.statusCode == 409 && e.response?.data != null) {
+          final data = e.response!.data;
+          if (data is Map && data['requiresConfirmation'] == true) {
+            return {
+              'success': false,
+              'requiresConfirmation': true,
+              'overBy': (data['overBy'] ?? 0).toDouble(),
+              'message': data['message'] ?? 'Transaction exceeds your current budget.',
+            };
+          }
         }
+
+        // If network connectivity error, queue for offline sync
+        if (e.type == DioExceptionType.connectionTimeout ||
+            e.type == DioExceptionType.receiveTimeout ||
+            e.type == DioExceptionType.connectionError ||
+            e.error.toString().contains('SocketException')) {
+          return await _createOfflineTransaction(
+            type: type,
+            amount: amount,
+            fromAccountId: fromAccountId,
+            toAccountId: toAccountId,
+            categoryId: categoryId,
+            merchant: merchant,
+            description: description,
+            transactionDate: transactionDate,
+            confirmOverdraft: confirmOverdraft,
+          );
+        }
+
+        final err = e.response?.data is Map
+            ? (e.response?.data['error'] ?? e.message)
+            : e.message;
+        _error = 'Failed to create transaction: $err';
+        notifyListeners();
+        return {'success': false, 'error': _error};
+      } catch (networkError) {
+        return await _createOfflineTransaction(
+          type: type,
+          amount: amount,
+          fromAccountId: fromAccountId,
+          toAccountId: toAccountId,
+          categoryId: categoryId,
+          merchant: merchant,
+          description: description,
+          transactionDate: transactionDate,
+          confirmOverdraft: confirmOverdraft,
+        );
       }
-      final err = e.response?.data is Map
-          ? (e.response?.data['error'] ?? e.message)
-          : e.message;
-      _error = 'Failed to create transaction: $err';
-      notifyListeners();
-      return {'success': false, 'error': _error};
-    } catch (e) {
-      _error = 'Failed to create transaction: $e';
-      notifyListeners();
-      return {'success': false, 'error': _error};
     } finally {
       _isLoading = false;
       notifyListeners();
     }
+  }
+
+  Future<Map<String, dynamic>> _createOfflineTransaction({
+    required String type,
+    required double amount,
+    String? fromAccountId,
+    String? toAccountId,
+    String? categoryId,
+    String? merchant,
+    String? description,
+    DateTime? transactionDate,
+    bool confirmOverdraft = false,
+  }) async {
+    final offlineId = const Uuid().v4();
+    final localTx = Transaction(
+      id: offlineId,
+      userId: 'offline',
+      type: type,
+      amount: amount,
+      fromAccountId: fromAccountId,
+      toAccountId: toAccountId,
+      categoryId: categoryId,
+      merchant: merchant,
+      description: description,
+      status: 'confirmed',
+      transactionDate: transactionDate ?? DateTime.now(),
+      createdAt: DateTime.now(),
+      updatedAt: DateTime.now(),
+    );
+
+    _transactions.insert(0, localTx);
+    await _localDb.cacheTransactions(_transactions);
+    await _localDb.enqueueMutation(
+      id: offlineId,
+      action: 'create_transaction',
+      endpoint: '/transactions',
+      method: 'POST',
+      payload: {
+        'type': type,
+        'amount': amount,
+        'fromAccountId': fromAccountId,
+        'toAccountId': toAccountId,
+        'categoryId': categoryId,
+        'merchant': merchant,
+        'description': description,
+        'transactionDate': (transactionDate ?? DateTime.now()).toIso8601String(),
+        'confirmOverdraft': confirmOverdraft,
+      },
+    );
+    await SyncService().updatePendingCount();
+    notifyListeners();
+    return {'success': true, 'transaction': localTx, 'offline': true};
   }
 
   Future<void> fetchTransactions({int limit = 100, int offset = 0}) async {
@@ -95,9 +181,10 @@ class TransactionProvider extends ChangeNotifier {
       notifyListeners();
 
       _transactions = await _apiService.getTransactions(limit: limit, offset: offset);
+      await _localDb.cacheTransactions(_transactions);
       notifyListeners();
     } catch (e) {
-      _error = 'Failed to fetch transactions: $e';
+      _transactions = await _localDb.getCachedTransactions();
       notifyListeners();
     } finally {
       _isLoading = false;
@@ -120,7 +207,7 @@ class TransactionProvider extends ChangeNotifier {
       );
       notifyListeners();
     } catch (e) {
-      _error = 'Failed to fetch transactions: $e';
+      _transactions = await _localDb.getCachedTransactions();
       notifyListeners();
     } finally {
       _isLoading = false;

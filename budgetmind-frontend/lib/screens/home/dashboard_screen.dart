@@ -7,6 +7,7 @@ import '../../providers/category_provider.dart';
 import '../../providers/transaction_provider.dart';
 import '../../providers/budget_provider.dart';
 import '../../services/notification_parser_service.dart';
+import '../../services/sync_service.dart';
 import '../../theme/theme.dart';
 import '../transactions/add_edit_transaction_screen.dart';
 
@@ -28,6 +29,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Future<void> _refreshAllData() async {
+    await SyncService().syncAll();
+    if (!mounted) return;
     await Future.wait([
       context.read<AccountProvider>().fetchSummary(),
       context.read<BudgetProvider>().fetchCurrentCycle(),
