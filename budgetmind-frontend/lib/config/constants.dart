@@ -1,6 +1,7 @@
 /// API Configuration
 class ApiConfig {
-  static const String baseUrl = 'http://10.0.2.2:3000/api';
+  static const String baseUrl = 'https://budgetmind-fzyc.onrender.com/api';
+
   // Endpoints
   static const String authRegister = '/auth/register';
   static const String authLogin = '/auth/login';
