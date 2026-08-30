@@ -53,6 +53,30 @@ class Category {
     const db = await getDb();
     return db.collection('categories').findOne({ id: categoryId });
   }
+
+  static async update(categoryId, userId, name) {
+    const db = await getDb();
+    const result = await db.collection('categories').findOneAndUpdate(
+      { id: categoryId, user_id: userId },
+      {
+        $set: {
+          name,
+          updated_at: new Date(),
+        },
+      },
+      { returnDocument: 'after' }
+    );
+    return result.value;
+  }
+
+  static async delete(categoryId, userId) {
+    const db = await getDb();
+    const result = await db.collection('categories').deleteOne({
+      id: categoryId,
+      user_id: userId,
+    });
+    return result.deletedCount > 0;
+  }
 }
 
 module.exports = Category;

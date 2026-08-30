@@ -33,3 +33,46 @@ exports.createCategory = async (req, res) => {
     res.status(500).json({ error: 'Failed to create category' });
   }
 };
+
+exports.updateCategory = async (req, res) => {
+  try {
+    const { categoryId } = req.params;
+    const { name } = req.body;
+
+    if (!name) {
+      return res.status(400).json({ error: 'Category name required' });
+    }
+
+    const updated = await Category.update(categoryId, req.userId, name);
+    if (!updated) {
+      return res.status(404).json({ error: 'Category not found' });
+    }
+
+    res.json({
+      success: true,
+      category: updated,
+    });
+  } catch (error) {
+    console.error('Update category error:', error);
+    res.status(500).json({ error: 'Failed to update category' });
+  }
+};
+
+exports.deleteCategory = async (req, res) => {
+  try {
+    const { categoryId } = req.params;
+    const success = await Category.delete(categoryId, req.userId);
+
+    if (!success) {
+      return res.status(404).json({ error: 'Category not found' });
+    }
+
+    res.json({
+      success: true,
+      message: 'Category deleted successfully',
+    });
+  } catch (error) {
+    console.error('Delete category error:', error);
+    res.status(500).json({ error: 'Failed to delete category' });
+  }
+};

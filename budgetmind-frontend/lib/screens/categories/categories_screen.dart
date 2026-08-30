@@ -32,7 +32,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
             controller: nameController,
             autofocus: true,
             decoration: const InputDecoration(
-              hintText: 'e.g. Entertainment, Health, Internet',
+              hintText: 'e.g. Entertainment, Gym, Internet',
               labelText: 'Category Name',
             ),
           ),
@@ -63,6 +63,80 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     );
   }
 
+  void _showEditCategoryDialog(Category category) {
+    final nameController = TextEditingController(text: category.name);
+    showDialog(
+      context: context,
+      builder: (ctx) {
+        return AlertDialog(
+          backgroundColor: BudgetMindColors.surface,
+          title: const Text('Edit Category'),
+          content: TextField(
+            controller: nameController,
+            autofocus: true,
+            decoration: const InputDecoration(
+              labelText: 'Category Name',
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () async {
+                final name = nameController.text.trim();
+                if (name.isNotEmpty) {
+                  Navigator.of(ctx).pop();
+                  final provider = context.read<CategoryProvider>();
+                  await provider.updateCategory(category.id, name);
+                  if (mounted && provider.error != null) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(provider.error!)),
+                    );
+                  }
+                }
+              },
+              child: const Text('Save'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Future<void> _confirmDeleteCategory(Category category) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: BudgetMindColors.surface,
+        title: const Text('Delete Category'),
+        content: Text('Are you sure you want to delete "${category.name}"?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: BudgetMindColors.danger),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true && mounted) {
+      final provider = context.read<CategoryProvider>();
+      await provider.deleteCategory(category.id);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Deleted "${category.name}"')),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -91,7 +165,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
               children: [
                 if (customCategories.isNotEmpty) ...[
                   Text(
-                    'Custom Categories',
+                    'Custom Categories (${customCategories.length})',
                     style: Theme.of(context).textTheme.headlineSmall,
                   ),
                   const SizedBox(height: 12),
@@ -99,7 +173,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                   const SizedBox(height: 24),
                 ],
                 Text(
-                  'Standard Categories',
+                  'Standard Categories (${defaultCategories.length})',
                   style: Theme.of(context).textTheme.headlineSmall,
                 ),
                 const SizedBox(height: 12),
@@ -131,12 +205,12 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         child: Row(
           children: [
             Container(
-              width: 40,
-              height: 40,
+              width: 38,
+              height: 38,
               decoration: BoxDecoration(
                 color: (isCustom ? BudgetMindColors.accent : BudgetMindColors.primary).withOpacity(0.15),
                 borderRadius: BorderRadius.circular(10),
@@ -147,27 +221,23 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                 size: 20,
               ),
             ),
-            const SizedBox(width: 16),
+            const SizedBox(width: 14),
             Expanded(
               child: Text(
                 cat.name,
-                style: Theme.of(context).textTheme.titleSmall,
+                style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
               ),
             ),
+            IconButton(
+              icon: const Icon(Icons.edit, size: 18, color: BudgetMindColors.textMuted),
+              tooltip: 'Edit Category',
+              onPressed: () => _showEditCategoryDialog(cat),
+            ),
             if (isCustom)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: BudgetMindColors.accent.withOpacity(0.15),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Text(
-                  'Custom',
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: BudgetMindColors.accent,
-                        fontSize: 10,
-                      ),
-                ),
+              IconButton(
+                icon: const Icon(Icons.delete_outline, size: 18, color: BudgetMindColors.danger),
+                tooltip: 'Delete Category',
+                onPressed: () => _confirmDeleteCategory(cat),
               ),
           ],
         ),

@@ -8,6 +8,8 @@ import '../../providers/transaction_provider.dart';
 import '../../providers/budget_provider.dart';
 import '../../services/notification_parser_service.dart';
 import '../../services/sync_service.dart';
+import '../../services/ai_coach_service.dart';
+import '../../widgets/make_payment_bottom_sheet.dart';
 import '../../theme/theme.dart';
 import '../transactions/add_edit_transaction_screen.dart';
 
@@ -545,6 +547,146 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         ),
                       );
                     },
+                  ),
+
+                  // AI Street Smart Financial Coach Card
+                  Consumer3<AccountProvider, BudgetProvider, TransactionProvider>(
+                    builder: (context, accProvider, budgetProvider, txProvider, _) {
+                      final insight = AiCoachService().generateInsight(
+                        totalBalance: accProvider.totalBalance,
+                        currentCycle: budgetProvider.currentCycle,
+                        recentTransactions: txProvider.transactions,
+                      );
+
+                      Color coachColor;
+                      IconData coachIcon;
+                      switch (insight.mood) {
+                        case CoachMood.nightPartyCheck:
+                          coachColor = Colors.amber;
+                          coachIcon = Icons.nightlife;
+                          break;
+                        case CoachMood.hustleAlert:
+                          coachColor = BudgetMindColors.danger;
+                          coachIcon = Icons.local_fire_department;
+                          break;
+                        case CoachMood.caution:
+                          coachColor = Colors.orange;
+                          coachIcon = Icons.warning_amber_rounded;
+                          break;
+                        case CoachMood.celebration:
+                          coachColor = BudgetMindColors.accent;
+                          coachIcon = Icons.celebration;
+                          break;
+                        case CoachMood.optimistic:
+                        default:
+                          coachColor = BudgetMindColors.primary;
+                          coachIcon = Icons.psychology;
+                          break;
+                      }
+
+                      return Container(
+                        margin: const EdgeInsets.only(bottom: 20),
+                        padding: const EdgeInsets.all(18),
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: [
+                              coachColor.withOpacity(0.18),
+                              BudgetMindColors.surface.withOpacity(0.9),
+                            ],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          ),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: coachColor.withOpacity(0.4)),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Row(
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.all(8),
+                                      decoration: BoxDecoration(
+                                        color: coachColor.withOpacity(0.25),
+                                        borderRadius: BorderRadius.circular(10),
+                                      ),
+                                      child: Icon(coachIcon, color: coachColor, size: 18),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Text(
+                                      insight.title,
+                                      style: TextStyle(
+                                        color: coachColor,
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 14,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withOpacity(0.08),
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Text(
+                                    insight.shengTag,
+                                    style: const TextStyle(fontSize: 10, color: Colors.white70, fontWeight: FontWeight.bold),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                            Text(
+                              insight.message,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                color: Colors.white,
+                                height: 1.4,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            Row(
+                              children: [
+                                const Icon(Icons.lightbulb_outline, size: 14, color: BudgetMindColors.accent),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(
+                                    insight.actionPrompt,
+                                    style: const TextStyle(fontSize: 11, color: BudgetMindColors.accent, fontStyle: FontStyle.italic),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+
+                  // Make New Payment / Launch Kenyan Gateway Action Button
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 20),
+                    width: double.infinity,
+                    child: ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF1E5B42),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                        elevation: 3,
+                      ),
+                      onPressed: () => MakePaymentBottomSheet.show(context),
+                      icon: const Icon(Icons.send_to_mobile, size: 20),
+                      label: const Text(
+                        'Make Payment (M-Pesa • Equity • KCB • DTB)',
+                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                      ),
+                    ),
                   ),
 
                   // Quick Actions Row

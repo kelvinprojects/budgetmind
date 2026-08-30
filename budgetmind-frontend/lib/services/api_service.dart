@@ -325,4 +325,16 @@ class ApiService {
     );
     return Category.fromMap(response.data['category']);
   }
+
+  Future<Category> updateCategory(String categoryId, String name) async {
+    final response = await _dio.patch(
+      '${ApiConfig.categories}/$categoryId',
+      data: {'name': name},
+    );
+    return Category.fromMap(response.data['category']);
+  }
+
+  Future<void> deleteCategory(String categoryId) async {
+    await _dio.delete('${ApiConfig.categories}/$categoryId');
+  }
 }

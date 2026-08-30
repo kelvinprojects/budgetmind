@@ -51,6 +51,45 @@ class CategoryProvider extends ChangeNotifier {
     }
   }
 
+  Future<void> updateCategory(String categoryId, String newName) async {
+    try {
+      _isLoading = true;
+      _error = null;
+      notifyListeners();
+
+      final updated = await _apiService.updateCategory(categoryId, newName);
+      final index = _categories.indexWhere((c) => c.id == categoryId);
+      if (index >= 0) {
+        _categories[index] = updated;
+      }
+      notifyListeners();
+    } catch (e) {
+      _error = 'Failed to update category: $e';
+      notifyListeners();
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> deleteCategory(String categoryId) async {
+    try {
+      _isLoading = true;
+      _error = null;
+      notifyListeners();
+
+      await _apiService.deleteCategory(categoryId);
+      _categories.removeWhere((c) => c.id == categoryId);
+      notifyListeners();
+    } catch (e) {
+      _error = 'Failed to delete category: $e';
+      notifyListeners();
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
   Category? getCategoryById(String id) {
     try {
       return _categories.firstWhere((c) => c.id == id);
