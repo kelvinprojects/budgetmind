@@ -216,9 +216,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
         elevation: 0,
         actions: [
           IconButton(
-            icon: const Icon(Icons.category_outlined),
-            tooltip: 'Categories',
-            onPressed: () => Navigator.of(context).pushNamed('/categories'),
+            icon: const Icon(Icons.sms_outlined),
+            tooltip: 'Parse SMS / Message',
+            onPressed: () => Navigator.of(context).pushNamed('/parse-message'),
+          ),
+          IconButton(
+            icon: const Icon(Icons.picture_as_pdf_outlined),
+            tooltip: 'Statements (PDF)',
+            onPressed: () => Navigator.of(context).pushNamed('/statements'),
+          ),
+          IconButton(
+            icon: const Icon(Icons.person_outline),
+            tooltip: 'Profile & Settings',
+            onPressed: () => Navigator.of(context).pushNamed('/profile'),
           ),
         ],
       ),

@@ -21,7 +21,7 @@ def create_or_update_docx(docx_path, sections):
     doc_body.append('''
     <w:p>
       <w:pPr><w:jc w:val="center"/></w:pPr>
-      <w:r><w:rPr><w:b/><w:sz w:val="48"/></w:rPr><w:t>BudgetMind Deployment Configuration Details</w:t></w:r>
+      <w:r><w:rPr><w:b/><w:sz w:val="48"/></w:rPr><w:t>BudgetMind Deployment &amp; Release Report</w:t></w:r>
     </w:p>
     <w:p><w:r><w:t></w:t></w:r></w:p>''')
 
@@ -56,42 +56,34 @@ def create_or_update_docx(docx_path, sections):
 
 if __name__ == '__main__':
     sections = [
-        ("1. GitHub Repository", [
+        ("1. Live Production Backend", [
+            "Primary URL: https://budgetmind-fzyc.onrender.com",
+            "Health Check Endpoint: https://budgetmind-fzyc.onrender.com/api/health",
+            "Hosting Platform: Render Web Service (Node.js)",
+            "Database: MongoDB Atlas Replica Set (cluster0.axnazwd.mongodb.net)",
+            "Status: LIVE & HEALTHY (status: ok)"
+        ]),
+        ("2. GitHub Repository", [
             "Repository URL: https://github.com/kelvinprojects/budgetmind.git",
-            "Owner: kelvinprojects",
-            "Project: budgetmind",
-            "Status: Configured"
+            "Branch: main",
+            "Status: Initialized & Configured"
         ]),
-        ("2. Backend Hosting Platform", [
-            "Platform: Render (https://render.com)",
-            "Account Status: Registered",
-            "Deployment Mode: GitHub Web Service",
-            "Status: Ready for deployment"
-        ]),
-        ("3. Database (MongoDB Atlas)", [
-            "Cluster: cluster0.axnazwd.mongodb.net",
-            "Database: budgetmind",
-            "Replica Set Support: Native Atlas Replica Set (Supports session transactions)",
-            "Status: Connection string configured"
-        ]),
-        ("4. Firebase Authentication", [
-            "Project ID: budgetmind-kelvin",
-            "Service Account: firebase-adminsdk-fbsvc@budgetmind-kelvin.iam.gserviceaccount.com",
-            "Token Verification: Server-side admin.auth().verifyIdToken() active",
-            "Status: Configured"
-        ]),
-        ("5. Android Release Signing", [
-            "Keystore Path: android/app/upload-keystore.jks",
+        ("3. Signed Production APK", [
+            "File Path: budgetmind-frontend/build/app/outputs/flutter-apk/app-release.apk",
+            "File Size: 23.6 MB",
+            "Package ID: com.kelvinprojects.budgetmind",
+            "App Label: Budget Mind",
+            "Signing Keystore: android/app/upload-keystore.jks",
             "Key Alias: upload",
-            "Configuration File: android/key.properties",
-            "Status: Generation ready"
+            "Certificate Validity: Until 2054 (10,000 days)",
+            "Status: VERIFIED & READY TO INSTALL"
         ]),
-        ("6. App Identity & Package", [
-            "Display Name: Budget Mind",
-            "Application ID: com.kelvinprojects.budgetmind",
-            "Target: Android Release APK",
-            "Status: Configured"
+        ("4. Offline Caching & Background Sync", [
+            "Local Storage: SQLite (sqflite)",
+            "Tables: accounts, transactions, categories, budget_cycles, sync_queue",
+            "Mutation Queue: Optimistic local writes with auto-sync on reconnect",
+            "Status: IMPLEMENTED & INTEGRATED"
         ])
     ]
     create_or_update_docx(r"c:\Users\KELVIN\Downloads\budgetmind\deployment-config\details.docx", sections)
-    print("details.docx fully updated.")
+    print("details.docx finalized.")

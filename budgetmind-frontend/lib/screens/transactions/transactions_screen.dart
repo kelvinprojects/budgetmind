@@ -58,6 +58,11 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
         title: const Text('Transactions'),
         actions: [
           IconButton(
+            icon: const Icon(Icons.sms_outlined),
+            tooltip: 'Parse SMS / Audit',
+            onPressed: () => Navigator.of(context).pushNamed('/parse-message'),
+          ),
+          IconButton(
             icon: const Icon(Icons.refresh),
             onPressed: () => context.read<TransactionProvider>().fetchTransactions(),
           ),
