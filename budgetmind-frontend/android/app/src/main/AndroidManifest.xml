@@ -1,6 +1,29 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <uses-permission android:name="android.permission.RECEIVE_SMS"/>
+    <uses-permission android:name="android.permission.READ_SMS"/>
+    <uses-permission android:name="android.permission.CALL_PHONE"/>
+
+    <!-- Queries required by Android 11+ to launch dialer, USSD, and banking apps -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.DIAL" />
+            <data android:scheme="tel" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="tel" />
+        </intent>
+        <package android:name="com.safaricom.mpesa.lifestyle" />
+        <package android:name="com.equitybank.equitymobile" />
+        <package android:name="ke.co.dtbafrica.mobilebanking" />
+        <package android:name="com.kcb.b2c.mbanking" />
+        <package android:name="com.coopbank.mcoopcash" />
+        <package android:name="com.cba.loop" />
+        <package android:name="com.barclays.absa.kenya" />
+        <package android:name="com.android.stk" />
+    </queries>
 
     <application
         android:label="Budget Mind"
@@ -34,6 +57,16 @@
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
+
+        <!-- SMS Broadcast Receiver for Direct M-Pesa / Bank SMS Processing -->
+        <receiver
+            android:name=".SmsBroadcastReceiver"
+            android:permission="android.permission.BROADCAST_SMS"
+            android:exported="true">
+            <intent-filter android:priority="999">
+                <action android:name="android.provider.Telephony.SMS_RECEIVED" />
+            </intent-filter>
+        </receiver>
 
         <meta-data
             android:name="flutterEmbedding"

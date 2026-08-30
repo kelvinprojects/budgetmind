@@ -2,6 +2,7 @@ package com.kelvinprojects.budgetmind
 
 import android.content.ComponentName
 import android.content.Intent
+import android.net.Uri
 import android.provider.Settings
 import android.text.TextUtils
 import io.flutter.embedding.android.FlutterActivity
@@ -16,7 +17,7 @@ class MainActivity: FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
 
-        // Method Channel for checks and permission intents
+        // Method Channel for checks, permission intents, and app/SIM Toolkit launching
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, METHOD_CHANNEL).setMethodCallHandler { call, result ->
             when (call.method) {
                 "checkPermission" -> {
@@ -29,6 +30,39 @@ class MainActivity: FlutterActivity() {
                         result.success(true)
                     } catch (e: Exception) {
                         result.error("PERMISSION_ERROR", e.message, null)
+                    }
+                }
+                "launchApp" -> {
+                    val pkgName = call.argument<String>("packageName") ?: ""
+                    try {
+                        var launchIntent = packageManager.getLaunchIntentForPackage(pkgName)
+                        if (launchIntent == null && pkgName == "com.android.stk") {
+                            // Try standard SIM Toolkit intent
+                            launchIntent = Intent("android.intent.action.MAIN")
+                            launchIntent.addCategory("android.intent.category.LAUNCHER")
+                            launchIntent.component = ComponentName("com.android.stk", "com.android.stk.StkLauncherActivity")
+                        }
+                        if (launchIntent != null) {
+                            launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            startActivity(launchIntent)
+                            result.success(true)
+                        } else {
+                            result.success(false)
+                        }
+                    } catch (e: Exception) {
+                        result.error("LAUNCH_ERROR", e.message, null)
+                    }
+                }
+                "dialUssd" -> {
+                    val ussdCode = call.argument<String>("ussdCode") ?: ""
+                    try {
+                        val encoded = Uri.encode(ussdCode)
+                        val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:$encoded"))
+                        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        startActivity(intent)
+                        result.success(true)
+                    } catch (e: Exception) {
+                        result.error("DIAL_ERROR", e.message, null)
                     }
                 }
                 else -> result.notImplemented()

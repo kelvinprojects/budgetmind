@@ -441,7 +441,65 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     },
                   ),
 
-                  // SECTION 5: Notification Auto-Detection Suggestion Banner (if any detected)
+                  // SECTION 5: Notification & SMS Auto-Detection Activation Banner (if on Android and not granted)
+                  AnimatedBuilder(
+                    animation: NotificationParserService(),
+                    builder: (context, _) {
+                      final service = NotificationParserService();
+                      if (!service.isAndroid || service.hasPermission) {
+                        return const SizedBox.shrink();
+                      }
+                      return Container(
+                        margin: const EdgeInsets.only(bottom: 20),
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF1B2D22),
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(color: BudgetMindColors.primary.withOpacity(0.4)),
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: BudgetMindColors.primary.withOpacity(0.2),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: const Icon(Icons.notifications_active, color: BudgetMindColors.primary, size: 20),
+                            ),
+                            const SizedBox(width: 12),
+                            const Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Enable M-Pesa Auto-Detection',
+                                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.white),
+                                  ),
+                                  SizedBox(height: 2),
+                                  Text(
+                                    'Allow BudgetMind to auto-read M-Pesa SMS & notifications to audit balances.',
+                                    style: TextStyle(fontSize: 11, color: BudgetMindColors.textMuted),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            ElevatedButton(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: BudgetMindColors.primary,
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                              ),
+                              onPressed: () => service.requestPermission(),
+                              child: const Text('Enable', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+
+                  // Notification Auto-Detection Suggestion Banner (if any detected)
                   AnimatedBuilder(
                     animation: NotificationParserService(),
                     builder: (context, _) {
@@ -731,9 +789,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ),
                   const SizedBox(height: 24),
 
-                  // Active Budget Card Section (Incorporates income accurately)
-                  Consumer<BudgetProvider>(
-                    builder: (context, budgetProvider, _) {
+                  // Active Budget Card Section (Real-Time Reactive with Live Transactions)
+                  Consumer2<BudgetProvider, TransactionProvider>(
+                    builder: (context, budgetProvider, txProvider, _) {
                       final cycle = budgetProvider.currentCycle;
                       if (cycle == null) {
                         return _buildGlassCard(
@@ -775,9 +833,43 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         );
                       }
 
-                      final isOverBudget = cycle.remaining < 0;
-                      final progress = cycle.effectiveBudget > 0
-                          ? (cycle.totalSpent / cycle.effectiveBudget).clamp(0.0, 1.0)
+                      final allTx = txProvider.transactions;
+                      final cycleStart = cycle.startDate.subtract(const Duration(seconds: 1));
+                      final cycleEnd = cycle.endDate.add(const Duration(days: 1));
+
+                      // Real-time calculation of cycle expenses and income
+                      final double liveCycleSpent = allTx
+                          .where((t) =>
+                              (t.type == 'expense' || t.type == 'loan_repayment') &&
+                              t.transactionDate.isAfter(cycleStart) &&
+                              t.transactionDate.isBefore(cycleEnd))
+                          .fold(0.0, (sum, t) => sum + t.amount);
+
+                      final double liveCycleIncome = allTx
+                          .where((t) =>
+                              (t.type == 'income' || t.type == 'loan_received') &&
+                              t.transactionDate.isAfter(cycleStart) &&
+                              t.transactionDate.isBefore(cycleEnd))
+                          .fold(0.0, (sum, t) => sum + t.amount);
+
+                      final double liveEffectiveBudget = cycle.budgetAmount + liveCycleIncome;
+                      final double liveRemaining = liveEffectiveBudget - liveCycleSpent;
+                      final isOverBudget = liveRemaining < 0;
+
+                      final now = DateTime.now();
+                      final int daysLeft = cycle.endDate.difference(now).inDays.clamp(1, 31);
+                      final double liveDailyTarget = (liveRemaining > 0 ? (liveRemaining / daysLeft) : 0.0);
+
+                      final double todaySpent = allTx
+                          .where((t) =>
+                              (t.type == 'expense' || t.type == 'loan_repayment') &&
+                              t.transactionDate.year == now.year &&
+                              t.transactionDate.month == now.month &&
+                              t.transactionDate.day == now.day)
+                          .fold(0.0, (sum, t) => sum + t.amount);
+
+                      final double progress = liveEffectiveBudget > 0
+                          ? (liveCycleSpent / liveEffectiveBudget).clamp(0.0, 1.0)
                           : 0.0;
 
                       return _buildGlassCard(
@@ -815,7 +907,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                       border: Border.all(color: Colors.white.withOpacity(0.08)),
                                     ),
                                     child: Text(
-                                      '${cycle.daysLeft} days left',
+                                      '$daysLeft days left',
                                       style: Theme.of(context).textTheme.labelSmall?.copyWith(
                                             color: BudgetMindColors.textMuted,
                                           ),
@@ -839,7 +931,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                       ),
                                       const SizedBox(height: 4),
                                       Text(
-                                        'KES ${cycle.remaining.toStringAsFixed(2)}',
+                                        'KES ${liveRemaining.toStringAsFixed(2)}',
                                         style: BudgetMindTheme.dataStyle.copyWith(
                                           fontSize: 26,
                                           fontWeight: FontWeight.bold,
@@ -859,12 +951,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                       ),
                                       const SizedBox(height: 4),
                                       Text(
-                                        'KES ${cycle.dailyTarget.toStringAsFixed(0)}/day',
+                                        'KES ${liveDailyTarget.toStringAsFixed(0)}/day',
                                         style: BudgetMindTheme.dataStyle.copyWith(
                                           fontSize: 16,
                                           color: BudgetMindColors.accent,
                                           fontWeight: FontWeight.bold,
                                         ),
+                                      ),
+                                      Text(
+                                        'Spent today: KES ${todaySpent.toStringAsFixed(0)}',
+                                        style: const TextStyle(fontSize: 10, color: BudgetMindColors.textMuted),
                                       ),
                                     ],
                                   ),
@@ -885,13 +981,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                 children: [
                                   Text(
-                                    'Spent KES ${cycle.totalSpent.toStringAsFixed(0)}',
+                                    'Spent KES ${liveCycleSpent.toStringAsFixed(0)}',
                                     style: Theme.of(context).textTheme.labelSmall?.copyWith(
                                           color: BudgetMindColors.textMuted,
                                         ),
                                   ),
                                   Text(
-                                    'Available KES ${cycle.effectiveBudget.toStringAsFixed(0)}',
+                                    'Available KES ${liveEffectiveBudget.toStringAsFixed(0)}',
                                     style: Theme.of(context).textTheme.labelSmall?.copyWith(
                                           color: BudgetMindColors.textMuted,
                                         ),

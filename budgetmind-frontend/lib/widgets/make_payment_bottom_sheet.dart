@@ -39,7 +39,7 @@ class MakePaymentBottomSheet extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   const Text(
-                    'Launch M-Pesa SIM Toolkit, USSD, or Bank App',
+                    'Tap to launch app or dial official USSD code',
                     style: TextStyle(fontSize: 12, color: BudgetMindColors.textMuted),
                   ),
                 ],
@@ -55,46 +55,101 @@ class MakePaymentBottomSheet extends StatelessWidget {
             child: ListView.separated(
               shrinkWrap: true,
               itemCount: gateways.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 8),
+              separatorBuilder: (_, __) => const SizedBox(height: 10),
               itemBuilder: (context, index) {
                 final gw = gateways[index];
-                return ListTile(
-                  tileColor: BudgetMindColors.surface,
-                  shape: RoundedRectangleBorder(
+                final color = _getGatewayColor(gw.type);
+
+                return Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: BudgetMindColors.surface,
                     borderRadius: BorderRadius.circular(16),
-                    side: BorderSide(color: Colors.white.withOpacity(0.06)),
+                    border: Border.all(color: Colors.white.withOpacity(0.08)),
                   ),
-                  leading: Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: _getGatewayColor(gw.type).withOpacity(0.15),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Icon(_getGatewayIcon(gw.type), color: _getGatewayColor(gw.type), size: 22),
-                  ),
-                  title: Text(
-                    gw.name,
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Colors.white),
-                  ),
-                  subtitle: Text(
-                    gw.description,
-                    style: const TextStyle(fontSize: 11, color: BudgetMindColors.textMuted),
-                  ),
-                  trailing: ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: _getGatewayColor(gw.type),
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                      minimumSize: const Size(60, 32),
-                    ),
-                    onPressed: () async {
-                      Navigator.of(context).pop();
-                      await PaymentLauncherService.launchAppOrUssd(gw);
-                    },
-                    child: Text(
-                      gw.ussdCode,
-                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
-                    ),
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: color.withOpacity(0.15),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Icon(_getGatewayIcon(gw.type), color: color, size: 22),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              gw.name,
+                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.white),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              gw.description,
+                              style: const TextStyle(fontSize: 11, color: BudgetMindColors.textMuted),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      // Action buttons: App and USSD
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (gw.type == 'stk') ...[
+                            ElevatedButton(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: color,
+                                foregroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                minimumSize: const Size(60, 32),
+                              ),
+                              onPressed: () async {
+                                Navigator.of(context).pop();
+                                await PaymentLauncherService.launchApp(gw.appPackage);
+                              },
+                              child: const Text('Open STK', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                            ),
+                          ] else ...[
+                            OutlinedButton(
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: Colors.white70,
+                                side: BorderSide(color: Colors.white.withOpacity(0.2)),
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                                minimumSize: const Size(48, 32),
+                              ),
+                              onPressed: () async {
+                                Navigator.of(context).pop();
+                                final launched = await PaymentLauncherService.launchApp(gw.appPackage);
+                                if (!launched) {
+                                  await PaymentLauncherService.launchUssd(gw.ussdCode);
+                                }
+                              },
+                              child: const Text('App', style: TextStyle(fontSize: 11)),
+                            ),
+                            const SizedBox(width: 6),
+                            ElevatedButton(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: color,
+                                foregroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                minimumSize: const Size(58, 32),
+                              ),
+                              onPressed: () async {
+                                Navigator.of(context).pop();
+                                await PaymentLauncherService.launchUssd(gw.ussdCode);
+                              },
+                              child: Text(gw.ussdCode, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ],
                   ),
                 );
               },
@@ -109,6 +164,7 @@ class MakePaymentBottomSheet extends StatelessWidget {
   Color _getGatewayColor(String type) {
     switch (type) {
       case 'mpesa':
+      case 'stk':
         return const Color(0xFF4CAF50);
       case 'equity':
         return const Color(0xFF8B263E);
@@ -130,6 +186,7 @@ class MakePaymentBottomSheet extends StatelessWidget {
   IconData _getGatewayIcon(String type) {
     switch (type) {
       case 'mpesa':
+      case 'stk':
         return Icons.phone_android;
       case 'equity':
       case 'kcb':

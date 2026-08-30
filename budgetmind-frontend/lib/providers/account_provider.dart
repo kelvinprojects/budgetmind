@@ -11,7 +11,6 @@ class AccountProvider extends ChangeNotifier {
   
   List<Account> _accounts = [];
   Account? _selectedAccount;
-  double _totalBalance = 0;
   bool _isLoading = false;
   String? _error;
 
@@ -21,9 +20,7 @@ class AccountProvider extends ChangeNotifier {
   Account? get selectedAccount => _selectedAccount;
   bool get isLoading => _isLoading;
   String? get error => _error;
-  double get totalBalance => _totalBalance > 0
-      ? _totalBalance
-      : _accounts.fold(0.0, (sum, acc) => sum + acc.currentBalance);
+  double get totalBalance => _accounts.fold(0.0, (sum, acc) => sum + (acc.currentBalance > 0 ? acc.currentBalance : 0.0));
 
   Future<void> createAccount({
     required String name,
@@ -77,7 +74,6 @@ class AccountProvider extends ChangeNotifier {
         await SyncService().updatePendingCount();
       }
 
-      _recalculateTotalBalance();
       notifyListeners();
     } catch (e) {
       _error = 'Failed to create account: $e';
@@ -95,11 +91,9 @@ class AccountProvider extends ChangeNotifier {
       notifyListeners();
 
       _accounts = await _apiService.getAccounts();
-      _recalculateTotalBalance();
       notifyListeners();
     } catch (e) {
       _accounts = await _localDb.getCachedAccounts();
-      _recalculateTotalBalance();
       notifyListeners();
     } finally {
       _isLoading = false;
@@ -114,13 +108,11 @@ class AccountProvider extends ChangeNotifier {
       notifyListeners();
 
       final summary = await _apiService.getAccountSummary();
-      _totalBalance = summary['totalBalance'];
       _accounts = summary['sources'];
       await _localDb.cacheAccounts(_accounts);
       notifyListeners();
     } catch (e) {
       _accounts = await _localDb.getCachedAccounts();
-      _recalculateTotalBalance();
       notifyListeners();
     } finally {
       _isLoading = false;
@@ -175,7 +167,6 @@ class AccountProvider extends ChangeNotifier {
         }
       }
       await _localDb.cacheAccounts(_accounts);
-      _recalculateTotalBalance();
       notifyListeners();
 
       try {
@@ -206,9 +197,5 @@ class AccountProvider extends ChangeNotifier {
       _isLoading = false;
       notifyListeners();
     }
-  }
-
-  void _recalculateTotalBalance() {
-    _totalBalance = _accounts.fold(0.0, (sum, acc) => sum + acc.currentBalance);
   }
 }

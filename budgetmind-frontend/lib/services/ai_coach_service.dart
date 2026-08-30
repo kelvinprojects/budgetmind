@@ -6,6 +6,7 @@ enum CoachMood {
   hustleAlert,
   nightPartyCheck,
   celebration,
+  balling,
 }
 
 class AiCoachInsight {
@@ -36,7 +37,7 @@ class AiCoachService {
   }) {
     final now = DateTime.now();
     final hour = now.hour;
-    final weekday = now.weekday; // 1 = Monday, 5 = Friday, 6 = Saturday, 7 = Sunday
+    final weekday = now.weekday;
     final isNight = hour >= 20 || hour < 4;
     final isWeekend = weekday == DateTime.friday || weekday == DateTime.saturday || weekday == DateTime.sunday;
 
@@ -45,7 +46,7 @@ class AiCoachService {
       final merchant = (tx.merchant ?? '').toLowerCase();
       final desc = (tx.description ?? '').toLowerCase();
       final cat = (tx.categoryName ?? '').toLowerCase();
-      final isNightMerchant = merchant.contains('lounge') ||
+      return merchant.contains('lounge') ||
           merchant.contains('pub') ||
           merchant.contains('bar') ||
           merchant.contains('wines') ||
@@ -55,7 +56,6 @@ class AiCoachService {
           cat.contains('dining') ||
           desc.contains('drinks') ||
           desc.contains('beer');
-      return isNightMerchant;
     });
 
     if (isNight && (isWeekend || recentNightOut)) {
@@ -69,66 +69,75 @@ class AiCoachService {
       );
     }
 
-    // 2. Check for "Almost Broke" / Low Balance Emergency
-    final hasBudget = currentCycle != null && currentCycle.budgetAmount > 0;
-    final double budgetAmount = hasBudget ? currentCycle.budgetAmount : 10000.0;
-    final double spentSoFar = hasBudget ? currentCycle.totalSpent : 0.0;
-    final double remainingBudget = (budgetAmount - spentSoFar).clamp(0.0, double.infinity);
+    // 2. Real-time today spend calculation
+    final todaySpend = recentTransactions
+        .where((t) =>
+            (t.type == 'expense' || t.type == 'loan_repayment') &&
+            t.transactionDate.year == now.year &&
+            t.transactionDate.month == now.month &&
+            t.transactionDate.day == now.day)
+        .fold(0.0, (sum, t) => sum + t.amount);
 
-    if (totalBalance < 1500.0 || (hasBudget && remainingBudget < budgetAmount * 0.15)) {
-      return const AiCoachInsight(
-        title: 'Mambo Imechemka Kidogo 🔥',
+    // 3. High Liquidity / Great Buffer Alert (e.g. 50k)
+    if (totalBalance >= 30000.0) {
+      return AiCoachInsight(
+        title: 'Balance Iko Chonjo 🚀',
         message:
-            'You are almost running out of liquidity! Come on, let\'s hustle harder tomorrow and cut all unessential spending to survive the week.',
-        actionPrompt: 'Lock down non-essential spend & push incoming revenues.',
-        mood: CoachMood.hustleAlert,
-        shengTag: 'Survival Mode',
+            'You have KES ${totalBalance.toStringAsFixed(0)} available liquidity! Strong runway. Protect this surplus and move excess cash to your SACCO or savings before lifestyle creep kicks in!',
+        actionPrompt: 'Lock away a portion into your savings funding source.',
+        mood: CoachMood.balling,
+        shengTag: 'Solid Runway',
       );
     }
 
-    // 3. Check Daily Spending Target Overrun
-    if (currentCycle != null) {
+    // 4. Check Daily Spending Limit Exceeded
+    if (currentCycle != null && currentCycle.budgetAmount > 0) {
       final daysRemaining = currentCycle.endDate.difference(now).inDays.clamp(1, 31);
+      final remainingBudget = (currentCycle.budgetAmount + currentCycle.totalIncome - currentCycle.totalSpent).clamp(0.0, double.infinity);
       final dailyTarget = remainingBudget / daysRemaining;
 
-      // Calculate today's spend
-      final todaySpend = recentTransactions
-          .where((t) =>
-              (t.type == 'expense' || t.type == 'loan_repayment') &&
-              t.transactionDate.year == now.year &&
-              t.transactionDate.month == now.month &&
-              t.transactionDate.day == now.day)
-          .fold(0.0, (sum, t) => sum + t.amount);
-
-      if (todaySpend > dailyTarget * 1.5 && dailyTarget > 0) {
+      if (todaySpend > dailyTarget * 1.3 && dailyTarget > 0) {
         return AiCoachInsight(
-          title: 'Daily Spend Limit Exceeded ⚠️',
+          title: 'Daily Limit Exceeded ⚠️',
           message:
-              'You\'ve spent KES ${todaySpend.toStringAsFixed(0)} today against a target of KES ${dailyTarget.toStringAsFixed(0)}. Chill kidogo tomorrow so you don\'t eat into next week\'s budget.',
-          actionPrompt: 'Target KES 0 unnecessary expenses tomorrow.',
+              'You\'ve spent KES ${todaySpend.toStringAsFixed(0)} today against a target of KES ${dailyTarget.toStringAsFixed(0)}. Chill kidogo tomorrow so you protect next week\'s budget.',
+          actionPrompt: 'Aim for zero unessential expenses tomorrow.',
           mood: CoachMood.caution,
           shengTag: 'Hold The Line',
         );
       }
 
-      if (daysRemaining <= 5 && remainingBudget > budgetAmount * 0.2) {
-        return AiCoachInsight(
-          title: 'Payday In Sight 🎯',
+      // Check for low remaining budget
+      if (remainingBudget < currentCycle.budgetAmount * 0.1 && totalBalance < 3000.0) {
+        return const AiCoachInsight(
+          title: 'Mambo Imechemka Kidogo 🔥',
           message:
-              '$daysRemaining days to the next payday cycle! You have KES ${remainingBudget.toStringAsFixed(0)} left. Unga bado iko kwa meza, stay disciplined!',
-          actionPrompt: 'Put any surplus into your savings or SACCO account.',
-          mood: CoachMood.celebration,
-          shengTag: 'Winning Streak',
+              'You are almost running out of monthly budget! Come on, let\'s hustle harder tomorrow and cut unessential spend to survive the week.',
+          actionPrompt: 'Lock down non-essential spend & push incoming revenues.',
+          mood: CoachMood.hustleAlert,
+          shengTag: 'Survival Mode',
         );
       }
     }
 
-    // 4. Default Positive Kenyan Street Smart Coach
-    return const AiCoachInsight(
+    // 5. Critical Low Liquidity (only if actually under 1500 KES)
+    if (totalBalance < 1500.0) {
+      return const AiCoachInsight(
+        title: 'Low Liquidity Alert ⚡',
+        message:
+            'Available cash is under KES 1,500. Time to hustle harder, chase outstanding payments, and pause all luxury spend.',
+        actionPrompt: 'Survive on essentials only until next inflow.',
+        mood: CoachMood.hustleAlert,
+        shengTag: 'Hustle Mode',
+      );
+    }
+
+    // 6. Healthy Normal State
+    return AiCoachInsight(
       title: 'Smart Money Habits 💼',
       message:
-          'Track every shilling from M-Pesa to cash. Every coin you protect today builds your financial independence tomorrow!',
-      actionPrompt: 'Log or scan your transactions right after payment.',
+          'KES ${totalBalance.toStringAsFixed(0)} available. Keep tracking every shilling from M-Pesa to cash. Every coin you protect today compounds for tomorrow!',
+      actionPrompt: 'Log or scan transactions right after payment.',
       mood: CoachMood.optimistic,
       shengTag: 'BudgetMind Coach',
     );
