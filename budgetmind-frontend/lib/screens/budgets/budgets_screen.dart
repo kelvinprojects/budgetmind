@@ -233,19 +233,40 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
                               ),
                             ),
                             const SizedBox(width: 12),
-                            Expanded(
-                              child: _buildMetricTile(
-                                context,
-                                'Days Left',
-                                '${cycle.daysLeft} days',
-                                BudgetMindColors.info,
+                              Expanded(
+                                child: _buildMetricTile(
+                                  context,
+                                  'Days Left',
+                                  '${cycle.daysLeft} days',
+                                  BudgetMindColors.info,
+                                ),
                               ),
+                            ],
+                          ),
+                          const SizedBox(height: 16),
+                          SizedBox(
+                            width: double.infinity,
+                            child: OutlinedButton.icon(
+                              style: OutlinedButton.styleFrom(
+                                side: BorderSide(color: BudgetMindColors.primary.withOpacity(0.5)),
+                                foregroundColor: BudgetMindColors.primary,
+                                padding: const EdgeInsets.symmetric(vertical: 12),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                              ),
+                              onPressed: () {
+                                Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (_) => const AddEditBudgetScreen(),
+                                  ),
+                                );
+                              },
+                              icon: const Icon(Icons.tune, size: 16),
+                              label: const Text('Adjust Dates or Start New Cycle (30 Days)'),
                             ),
-                          ],
-                        ),
-                      ],
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
                   const SizedBox(height: 24),
 
                   // Analytics / Spending breakdown

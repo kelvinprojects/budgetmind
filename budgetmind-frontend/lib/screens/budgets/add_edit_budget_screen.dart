@@ -14,9 +14,9 @@ class AddEditBudgetScreen extends StatefulWidget {
 class _AddEditBudgetScreenState extends State<AddEditBudgetScreen> {
   final _formKey = GlobalKey<FormState>();
   final _amountController = TextEditingController();
-  DateTime _startDate = DateTime(DateTime.now().year, DateTime.now().month, 1);
-  late DateTime _endDate = DateTime(DateTime.now().year, DateTime.now().month + 1, 0);
-  String _paydayRule = '25th';
+  DateTime _startDate = DateTime.now();
+  late DateTime _endDate = DateTime.now().add(const Duration(days: 30));
+  String _paydayRule = 'end_of_month';
 
   final List<Map<String, String>> _paydayRules = [
     {'value': '25th', 'label': '25th of the Month (Kenyan Standard)'},

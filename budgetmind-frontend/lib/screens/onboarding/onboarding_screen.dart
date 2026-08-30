@@ -100,7 +100,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
     setState(() => _isSettingUpBudget = true);
     final now = DateTime.now();
-    final endDate = DateTime(now.year, now.month + 1, now.day);
+    final endDate = now.add(const Duration(days: 30));
 
     final budgetProvider = context.read<BudgetProvider>();
     try {
