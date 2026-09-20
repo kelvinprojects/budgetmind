@@ -6,6 +6,18 @@ const schemas = {
     phoneNumber: Joi.string().trim().min(5).max(30).required(),
     preferredCurrency: Joi.string().trim().uppercase().default('KES'),
     email: Joi.string().email().optional(),
+    username: Joi.string()
+      .trim()
+      .lowercase()
+      .pattern(/^[a-z0-9_.]+$/)
+      .min(3)
+      .max(30)
+      .allow('', null)
+      .optional()
+      .messages({
+        'string.pattern.base':
+          'Username may only contain lowercase letters, numbers, underscores and dots',
+      }),
   }),
 
   createAccount: Joi.object({
@@ -51,6 +63,58 @@ const schemas = {
   createCategory: Joi.object({
     name: Joi.string().trim().min(1).max(100).required(),
   }),
+
+  updateProfile: Joi.object({
+    fullName: Joi.string().trim().min(2).max(100).optional(),
+    username: Joi.string()
+      .trim()
+      .lowercase()
+      .pattern(/^[a-z0-9_.]+$/)
+      .min(3)
+      .max(30)
+      .allow('', null)
+      .optional()
+      .messages({
+        'string.pattern.base':
+          'Username may only contain lowercase letters, numbers, underscores and dots',
+      }),
+    phoneNumber: Joi.string().trim().min(5).max(30).optional(),
+    email: Joi.string().email().trim().lowercase().optional(),
+    preferredCurrency: Joi.string().trim().uppercase().min(2).max(5).optional(),
+    biometricEnabled: Joi.boolean().optional(),
+  }).min(1),
+
+  pin: Joi.object({
+    pin: Joi.string()
+      .pattern(/^\d{6}$/)
+      .required()
+      .messages({ 'string.pattern.base': 'PIN must be exactly 6 digits' }),
+  }),
+
+  otp: Joi.object({
+    code: Joi.string()
+      .pattern(/^\d{4,8}$/)
+      .required()
+      .messages({ 'string.pattern.base': 'Code must be 4-8 digits' }),
+  }),
+
+  adminLogin: Joi.object({
+    email: Joi.string().email().trim().lowercase().required(),
+    password: Joi.string().min(1).max(200).required(),
+    otp: Joi.string()
+      .pattern(/^\d{4,8}$/)
+      .required()
+      .messages({ 'string.pattern.base': 'OTP must be 4-8 digits' }),
+  }),
+
+  updateAdminCredentials: Joi.object({
+    email: Joi.string().email().trim().lowercase().optional(),
+    password: Joi.string().min(4).max(200).optional(),
+    otp: Joi.string()
+      .pattern(/^\d{4,8}$/)
+      .optional()
+      .messages({ 'string.pattern.base': 'OTP must be 4-8 digits' }),
+  }).min(1),
 };
 
 const validate = (schemaName) => {

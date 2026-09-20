@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../config/constants.dart';
 import '../../services/auth_service.dart';
 import '../../services/api_service.dart';
 import '../../theme/theme.dart';
+import '../admin/admin_login_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -58,7 +60,23 @@ class _LoginScreenState extends State<LoginScreen> {
     final email = _emailController.text.trim();
     final password = _passwordController.text;
 
-    if (email.isEmpty || password.isEmpty) {
+    if (email.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please enter your email')),
+      );
+      return;
+    }
+
+    // The admin console has its own credential store and does not go through
+    // Firebase at all, so route there before touching Firebase auth.
+    if (AdminConfig.isAdminEmail(email)) {
+      Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => AdminLoginScreen(prefillEmail: email)),
+      );
+      return;
+    }
+
+    if (password.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Please enter both your email and password')),
       );
@@ -66,7 +84,7 @@ class _LoginScreenState extends State<LoginScreen> {
     }
 
     final authService = context.read<AuthService>();
-    
+
     final idToken = await authService.signInWithEmail(
       email: email,
       password: password,
@@ -81,8 +99,16 @@ class _LoginScreenState extends State<LoginScreen> {
         }
         await _saveRememberMePreference(email);
 
+        // The login response tells us whether a PIN already exists, so the
+        // client can pick the right gate without a second round trip.
+        final requiresSetup = result['requiresPinSetup'] == true;
+        await apiService.setHasPinCached(!requiresSetup);
+
         if (mounted) {
-          Navigator.of(context).pushReplacementNamed('/home');
+          Navigator.of(context).pushNamedAndRemoveUntil(
+            requiresSetup ? '/pin-setup' : '/pin-verify',
+            (route) => false,
+          );
         }
       } catch (e) {
         if (mounted) {

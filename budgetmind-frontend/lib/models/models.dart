@@ -5,15 +5,21 @@ class User extends Equatable {
   final String id;
   final String email;
   final String fullName;
+  final String username;
   final String phoneNumber;
   final String preferredCurrency;
+  final bool hasPin;
+  final bool biometricEnabled;
 
   const User({
     required this.id,
     required this.email,
     required this.fullName,
+    this.username = '',
     required this.phoneNumber,
     this.preferredCurrency = 'KES',
+    this.hasPin = false,
+    this.biometricEnabled = false,
   });
 
   String get firstName {
@@ -21,19 +27,31 @@ class User extends Equatable {
     return fullName.trim().split(' ').first;
   }
 
+  /// Username takes precedence in greetings when the user has set one.
+  String get displayHandle {
+    if (username.trim().isNotEmpty) return username.trim();
+    return firstName;
+  }
+
   User copyWith({
     String? id,
     String? email,
     String? fullName,
+    String? username,
     String? phoneNumber,
     String? preferredCurrency,
+    bool? hasPin,
+    bool? biometricEnabled,
   }) {
     return User(
       id: id ?? this.id,
       email: email ?? this.email,
       fullName: fullName ?? this.fullName,
+      username: username ?? this.username,
       phoneNumber: phoneNumber ?? this.phoneNumber,
       preferredCurrency: preferredCurrency ?? this.preferredCurrency,
+      hasPin: hasPin ?? this.hasPin,
+      biometricEnabled: biometricEnabled ?? this.biometricEnabled,
     );
   }
 
@@ -42,8 +60,11 @@ class User extends Equatable {
       'id': id,
       'email': email,
       'fullName': fullName,
+      'username': username,
       'phoneNumber': phoneNumber,
       'preferredCurrency': preferredCurrency,
+      'hasPin': hasPin,
+      'biometricEnabled': biometricEnabled,
     };
   }
 
@@ -52,8 +73,11 @@ class User extends Equatable {
       id: map['id'] ?? '',
       email: map['email'] ?? '',
       fullName: map['full_name'] ?? map['fullName'] ?? '',
+      username: map['username'] ?? '',
       phoneNumber: map['phone_number'] ?? map['phoneNumber'] ?? '',
       preferredCurrency: map['preferred_currency'] ?? map['preferredCurrency'] ?? 'KES',
+      hasPin: map['hasPin'] ?? map['has_pin'] ?? false,
+      biometricEnabled: map['biometricEnabled'] ?? map['biometric_enabled'] ?? false,
     );
   }
 
@@ -62,7 +86,8 @@ class User extends Equatable {
   factory User.fromJson(String source) => User.fromMap(json.decode(source));
 
   @override
-  List<Object?> get props => [id, email, fullName, phoneNumber, preferredCurrency];
+  List<Object?> get props =>
+      [id, email, fullName, username, phoneNumber, preferredCurrency, hasPin, biometricEnabled];
 }
 
 class Account extends Equatable {
@@ -258,6 +283,19 @@ class BudgetCycle extends Equatable {
   final int daysTotal;
   final int daysLeft;
   final double dailyTarget;
+
+  /// Spend recorded today (expense + loan_repayment), from the backend.
+  final double dailySpend;
+
+  /// Rolling average daily spend over the last 7 days of the cycle.
+  final double weeklyAverage;
+
+  /// Average daily spend across the whole elapsed cycle.
+  final double averageDailySpend;
+
+  /// Progress bar value, capped server-side at 100.
+  final double percentageSpent;
+
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -275,11 +313,33 @@ class BudgetCycle extends Equatable {
     this.daysTotal = 0,
     this.daysLeft = 0,
     this.dailyTarget = 0,
+    this.dailySpend = 0,
+    this.weeklyAverage = 0,
+    this.averageDailySpend = 0,
+    this.percentageSpent = 0,
     required this.createdAt,
     required this.updatedAt,
   });
 
   double get effectiveBudget => budgetAmount + totalIncome;
+
+  bool get isOverBudget => remaining < 0;
+
+  /// How much of today's allowance is still unspent.
+  double get remainingToday {
+    final left = dailyTarget - dailySpend;
+    return left > 0 ? left : 0;
+  }
+
+  /// True once today's spend has passed the daily target.
+  bool get isOverDailyTarget => dailyTarget > 0 && dailySpend > dailyTarget;
+
+  /// Fraction of today's target already used, clamped for progress bars.
+  double get dailyProgress {
+    if (dailyTarget <= 0) return 0;
+    final p = dailySpend / dailyTarget;
+    return p.clamp(0.0, 1.0);
+  }
 
   Map<String, dynamic> toMap() {
     return {
@@ -296,6 +356,10 @@ class BudgetCycle extends Equatable {
       'days_total': daysTotal,
       'days_left': daysLeft,
       'daily_target': dailyTarget,
+      'daily_spend': dailySpend,
+      'weekly_average': weeklyAverage,
+      'average_daily_spend': averageDailySpend,
+      'percentage_spent': percentageSpent,
       'created_at': createdAt.toIso8601String(),
       'updated_at': updatedAt.toIso8601String(),
     };
@@ -327,6 +391,12 @@ class BudgetCycle extends Equatable {
       daysTotal: (map['days_total'] ?? map['daysTotal'] ?? 0).toInt(),
       daysLeft: (map['days_left'] ?? map['daysLeft'] ?? 0).toInt(),
       dailyTarget: (map['daily_target'] ?? map['dailyTarget'] ?? 0).toDouble(),
+      dailySpend: (map['daily_spend'] ?? map['dailySpend'] ?? 0).toDouble(),
+      weeklyAverage: (map['weekly_average'] ?? map['weeklyAverage'] ?? 0).toDouble(),
+      averageDailySpend:
+          (map['average_daily_spend'] ?? map['averageDailySpend'] ?? 0).toDouble(),
+      percentageSpent:
+          (map['percentage_spent'] ?? map['percentageSpent'] ?? 0).toDouble(),
       createdAt: map['created_at'] != null ? DateTime.parse(map['created_at']) : DateTime.now(),
       updatedAt: map['updated_at'] != null ? DateTime.parse(map['updated_at']) : DateTime.now(),
     );

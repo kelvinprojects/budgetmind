@@ -1,5 +1,6 @@
 const { getDb } = require('../db');
 const { v4: uuidv4 } = require('uuid');
+const { unwrap } = require('../utils/mongo');
 
 class Account {
   static async create(userId, name, type, startingBalance, isFavorite = false) {
@@ -65,7 +66,7 @@ class Account {
       },
       { returnDocument: 'after', ...options }
     );
-    return result.value;
+    return unwrap(result);
   }
 
   static async updateBalance(accountId, newBalance, options = {}) {
@@ -80,7 +81,7 @@ class Account {
       },
       { returnDocument: 'after', ...options }
     );
-    return result.value;
+    return unwrap(result);
   }
 
   static async adjustBalance(accountId, amount, options = {}) {
@@ -93,7 +94,7 @@ class Account {
       },
       { returnDocument: 'after', ...options }
     );
-    return result.value;
+    return unwrap(result);
   }
 
   static async recalculateBalance(accountId, options = {}) {
@@ -147,7 +148,7 @@ class Account {
       { returnDocument: 'after', ...options }
     );
 
-    return updated.value;
+    return unwrap(updated);
   }
 }
 

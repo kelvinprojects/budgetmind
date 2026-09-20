@@ -9,6 +9,9 @@ const accountRoutes = require('./routes/accounts');
 const transactionRoutes = require('./routes/transactions');
 const budgetRoutes = require('./routes/budget');
 const categoryRoutes = require('./routes/categories');
+const adminRoutes = require('./routes/admin');
+
+const AdminUser = require('./models/AdminUser');
 
 const app = express();
 
@@ -56,6 +59,8 @@ const authLimiter = rateLimit({
 app.use('/api', generalLimiter);
 app.use('/api/auth/register', authLimiter);
 app.use('/api/auth/login', authLimiter);
+app.use('/api/auth/pin', authLimiter);
+app.use('/api/auth/otp', authLimiter);
 
 // Routes
 app.use('/api/auth', authRoutes);
@@ -63,6 +68,7 @@ app.use('/api/accounts', accountRoutes);
 app.use('/api/transactions', transactionRoutes);
 app.use('/api/budget', budgetRoutes);
 app.use('/api/categories', categoryRoutes);
+app.use('/api/admin', adminRoutes);
 
 // Health check
 app.get('/api/health', (req, res) => {
@@ -80,6 +86,11 @@ app.use((err, req, res, next) => {
 const PORT = process.env.PORT || 3000;
 
 if (process.env.NODE_ENV !== 'test') {
+  // Ensure the bootstrap admin record exists before the first admin login.
+  AdminUser.ensureSeeded()
+    .then((a) => console.log(`Admin account ready: ${a.email}`))
+    .catch((err) => console.warn('Admin seed warning:', err.message));
+
   app.listen(PORT, () => {
     console.log(`🚀 BudgetMind Backend running on port ${PORT}`);
     console.log(`Environment: ${process.env.NODE_ENV || 'development'}`);

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import '../../services/api_service.dart';
-import '../../theme/theme.dart';
-import '../../models/models.dart';
+import '../services/api_service.dart';
+import '../theme/theme.dart';
+import '../models/models.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -45,7 +45,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
       cachedUser = await apiService.getCachedUser();
       if (cachedUser != null && mounted) {
         setState(() {
-          _greeting = 'Hey ${cachedUser?.firstName ?? 'there'} 👋';
+          _greeting = 'Hey ${cachedUser?.displayHandle ?? 'there'} 👋';
         });
       }
 
@@ -53,21 +53,47 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
       apiService.getCurrentUser().then((user) {
         if (mounted && _greeting == null) {
           setState(() {
-            _greeting = 'Hey ${user.firstName} 👋';
+            _greeting = 'Hey ${user.displayHandle} 👋';
           });
         }
       }).catchError((_) {});
     }
 
-    await Future.delayed(const Duration(milliseconds: 1800));
+    // Trimmed from 1800ms. Long enough for the logo to land, short enough that
+    // the splash never feels like a loading screen.
+    await Future.delayed(const Duration(milliseconds: 500));
 
-    if (mounted) {
-      if (hasToken) {
-        Navigator.of(context).pushReplacementNamed('/home');
-      } else {
-        Navigator.of(context).pushReplacementNamed('/login');
-      }
+    if (!mounted) return;
+
+    if (!hasToken) {
+      Navigator.of(context).pushReplacementNamed('/login');
+      return;
     }
+
+    Navigator.of(context).pushReplacementNamed(await _routeForSession());
+  }
+
+  /// Decides where a signed-in user lands: straight into the app, the PIN
+  /// unlock gate, or first-run PIN creation.
+  ///
+  /// The server is the source of truth for whether a PIN exists, but it may be
+  /// unreachable on a cold start, so a locally cached flag is the fallback. If
+  /// neither is available we let the user in rather than locking them out of
+  /// their own data behind a PIN we cannot confirm.
+  Future<String> _routeForSession() async {
+    final apiService = ApiService();
+
+    bool? hasPin;
+    try {
+      final status = await apiService.getPinStatus();
+      hasPin = status['hasPin'];
+      await apiService.setHasPinCached(hasPin ?? false);
+    } catch (_) {
+      hasPin = await apiService.getHasPinCached();
+    }
+
+    if (hasPin == null) return '/home';
+    return hasPin ? '/pin-verify' : '/pin-setup';
   }
 
   @override

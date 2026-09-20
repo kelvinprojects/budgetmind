@@ -48,6 +48,26 @@ async function initIndexes(db) {
     await db.collection('categories').createIndex({ id: 1 }, { unique: true });
     await db.collection('categories').createIndex({ user_id: 1 });
 
+    // Username is optional, so the unique index must be sparse to allow
+    // many users with no username at all.
+    await db.collection('users').createIndex(
+      { username: 1 },
+      { unique: true, sparse: true }
+    );
+
+    // Admin users
+    await db.collection('admin_users').createIndex({ id: 1 }, { unique: true });
+    await db.collection('admin_users').createIndex({ email: 1 }, { unique: true });
+
+    // Login audit log - newest first, plus a TTL so it self-prunes after 90 days
+    await db.collection('login_logs').createIndex({ id: 1 }, { unique: true });
+    await db.collection('login_logs').createIndex({ created_at: -1 });
+    await db.collection('login_logs').createIndex({ scope: 1, created_at: -1 });
+    await db.collection('login_logs').createIndex(
+      { created_at: 1 },
+      { expireAfterSeconds: 90 * 24 * 60 * 60 }
+    );
+
     indexesInitialized = true;
   } catch (err) {
     console.warn('Index creation warning:', err.message);

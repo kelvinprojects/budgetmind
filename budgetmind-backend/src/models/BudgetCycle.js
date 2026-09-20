@@ -101,6 +101,43 @@ class BudgetCycle {
     return result.length > 0 ? result[0].total : 0;
   }
 
+  /**
+   * Sum of confirmed, non-adjustment spend (expense + loan_repayment) between
+   * two instants. Used for "today's spend" and rolling weekly averages.
+   */
+  static async getSpentBetween(userId, startDate, endDate) {
+    const db = await getDb();
+    const result = await db.collection('transactions').aggregate([
+      {
+        $match: {
+          user_id: userId,
+          type: { $in: ['expense', 'loan_repayment'] },
+          status: 'confirmed',
+          is_adjustment: false,
+          transaction_date: {
+            $gte: new Date(startDate),
+            $lte: new Date(endDate),
+          },
+        },
+      },
+      {
+        $group: {
+          _id: null,
+          total: { $sum: '$amount' },
+        },
+      },
+    ]).toArray();
+
+    return result.length > 0 ? result[0].total : 0;
+  }
+
+  /** Spend recorded so far today (local server midnight -> now). */
+  static async getTodaySpend(userId, now = new Date()) {
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
+    const endOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
+    return this.getSpentBetween(userId, startOfToday, endOfToday);
+  }
+
   static async closeOldCycle(userId) {
     const db = await getDb();
     await db.collection('budget_cycles').updateMany(

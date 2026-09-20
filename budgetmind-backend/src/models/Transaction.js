@@ -1,5 +1,6 @@
 const { getDb } = require('../db');
 const { v4: uuidv4 } = require('uuid');
+const { unwrap } = require('../utils/mongo');
 
 class Transaction {
   static async create(transactionData, options = {}) {
@@ -137,7 +138,7 @@ class Transaction {
       },
       { returnDocument: 'after', ...options }
     );
-    return result.value;
+    return unwrap(result);
   }
 
   static async findPendingByAmount(userId, amount, accountId, direction = 'from', timeWindowMinutes = 30) {

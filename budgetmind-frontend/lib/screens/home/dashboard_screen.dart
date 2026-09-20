@@ -967,6 +967,153 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                 ],
                               ),
                               const SizedBox(height: 16),
+
+                              // Today's spend vs today's allowance. This is the
+                              // number people actually act on, so it gets its
+                              // own row rather than being buried in the totals.
+                              Container(
+                                padding: const EdgeInsets.all(14),
+                                decoration: BoxDecoration(
+                                  color: BudgetMindColors.bgDark.withOpacity(0.45),
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(
+                                    color: cycle.isOverDailyTarget
+                                        ? BudgetMindColors.danger.withOpacity(0.35)
+                                        : Colors.white.withOpacity(0.06),
+                                  ),
+                                ),
+                                child: Column(
+                                  children: [
+                                    Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.end,
+                                      children: [
+                                        Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Row(
+                                              children: [
+                                                Icon(
+                                                  Icons.today_outlined,
+                                                  size: 13,
+                                                  color: cycle.isOverDailyTarget
+                                                      ? BudgetMindColors.danger
+                                                      : BudgetMindColors.accent,
+                                                ),
+                                                const SizedBox(width: 5),
+                                                Text(
+                                                  "Today's Spend",
+                                                  style: Theme.of(context)
+                                                      .textTheme
+                                                      .bodySmall
+                                                      ?.copyWith(
+                                                        color: BudgetMindColors
+                                                            .textMuted,
+                                                      ),
+                                                ),
+                                              ],
+                                            ),
+                                            const SizedBox(height: 4),
+                                            Text(
+                                              'KES ${cycle.dailySpend.toStringAsFixed(2)}',
+                                              style: BudgetMindTheme.dataStyle
+                                                  .copyWith(
+                                                fontSize: 20,
+                                                fontWeight: FontWeight.bold,
+                                                color: cycle.isOverDailyTarget
+                                                    ? BudgetMindColors.danger
+                                                    : BudgetMindColors
+                                                        .textPrimary,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.end,
+                                          children: [
+                                            Text(
+                                              cycle.isOverDailyTarget
+                                                  ? 'Over by'
+                                                  : 'Left today',
+                                              style: Theme.of(context)
+                                                  .textTheme
+                                                  .bodySmall
+                                                  ?.copyWith(
+                                                    color: BudgetMindColors
+                                                        .textMuted,
+                                                  ),
+                                            ),
+                                            const SizedBox(height: 4),
+                                            Text(
+                                              cycle.isOverDailyTarget
+                                                  ? 'KES ${(cycle.dailySpend - cycle.dailyTarget).toStringAsFixed(0)}'
+                                                  : 'KES ${cycle.remainingToday.toStringAsFixed(0)}',
+                                              style: BudgetMindTheme.dataStyle
+                                                  .copyWith(
+                                                fontSize: 15,
+                                                fontWeight: FontWeight.bold,
+                                                color: cycle.isOverDailyTarget
+                                                    ? BudgetMindColors.danger
+                                                    : BudgetMindColors.primary,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ],
+                                    ),
+                                    if (cycle.dailyTarget > 0) ...[
+                                      const SizedBox(height: 10),
+                                      ClipRRect(
+                                        borderRadius: BorderRadius.circular(4),
+                                        child: LinearProgressIndicator(
+                                          value: cycle.dailyProgress,
+                                          minHeight: 5,
+                                          color: cycle.isOverDailyTarget
+                                              ? BudgetMindColors.danger
+                                              : BudgetMindColors.accent,
+                                          backgroundColor: BudgetMindColors
+                                              .textMuted
+                                              .withOpacity(0.2),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 6),
+                                      Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.spaceBetween,
+                                        children: [
+                                          Text(
+                                            'Target KES ${cycle.dailyTarget.toStringAsFixed(0)}/day',
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .labelSmall
+                                                ?.copyWith(
+                                                  color: BudgetMindColors
+                                                      .textMuted,
+                                                ),
+                                          ),
+                                          if (cycle.weeklyAverage > 0)
+                                            Text(
+                                              '7-day avg KES ${cycle.weeklyAverage.toStringAsFixed(0)}',
+                                              style: Theme.of(context)
+                                                  .textTheme
+                                                  .labelSmall
+                                                  ?.copyWith(
+                                                    color: BudgetMindColors
+                                                        .textMuted,
+                                                  ),
+                                            ),
+                                        ],
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+
+                              const SizedBox(height: 16),
                               ClipRRect(
                                 borderRadius: BorderRadius.circular(6),
                                 child: LinearProgressIndicator(
